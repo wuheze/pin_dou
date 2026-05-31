@@ -11,13 +11,31 @@ const port = 3001;
 const app = next({ dev });
 const handle = app.getRequestHandler();
 
-// 检查证书是否存在
-const certPath = path.join(__dirname, 'certificates', 'localhost.pem');
-const keyPath = path.join(__dirname, 'certificates', 'localhost-key.pem');
+// 检查证书是否存在，不存在则自动生成
+const certDir = path.join(__dirname, 'certificates');
+const certPath = path.join(certDir, 'localhost.pem');
+const keyPath = path.join(certDir, 'localhost-key.pem');
 
 if (!fs.existsSync(certPath) || !fs.existsSync(keyPath)) {
-  console.error('HTTPS 证书不存在！请先运行: node scripts/generate-cert.js');
-  process.exit(1);
+  console.log('证书不存在，正在自动生成自签名证书...');
+  if (!fs.existsSync(certDir)) fs.mkdirSync(certDir);
+  const forge = require('node-forge');
+  const pki = forge.pki;
+  const keys = pki.rsa.generateKeyPair(2048);
+  const cert = pki.createCertificate();
+  cert.publicKey = keys.publicKey;
+  cert.serialNumber = '01';
+  cert.validity.notBefore = new Date();
+  cert.validity.notAfter = new Date();
+  cert.validity.notAfter.setFullYear(cert.validity.notBefore.getFullYear() + 1);
+  const attrs = [{ name: 'commonName', value: 'localhost' }];
+  cert.setSubject(attrs);
+  cert.setIssuer(attrs);
+  cert.setExtensions([{ name: 'subjectAltName', altNames: [{ type: 2, value: 'localhost' }] }]);
+  cert.sign(keys.privateKey, forge.md.sha256.create());
+  fs.writeFileSync(certPath, pki.certificateToPem(cert));
+  fs.writeFileSync(keyPath, pki.privateKeyToPem(keys.privateKey));
+  console.log('自签名证书已生成');
 }
 
 const httpsOptions = {

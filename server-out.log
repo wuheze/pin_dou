@@ -1,0 +1,11 @@
+> HTTPS Server ready on https://0.0.0.0:3001
+> 使用自签名证书，浏览器可能会显示安全警告
+> 在手机上访问时，请使用电脑的局域网 IP 地址
+> 例如: https://YOUR_COMPUTER_IP:3001
+ ○ Compiling / ...
+ GET / 500 in 1559ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 10ms
+ GET / 500 in 12ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 5ms
+ GET / 500 in 10ms
+ GET /.well-known/appspecific/com.chrome.devtools.json 500 in 6ms

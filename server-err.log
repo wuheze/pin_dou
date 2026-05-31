@@ -1,0 +1,87 @@
+ ⨯ ./src/app/page.tsx
+Error:   [31mx[0m Expression expected
+      ,-[[36;1;4mF:\MarvisProjects\perler-beads-ai\src\app\page.tsx[0m:1914:1]
+ [2m1911[0m |   }, [customPaletteSelections, selectedColorSystem]);
+ [2m1912[0m | 
+ [2m1913[0m |   return (
+ [2m1914[0m |     <>
+      : [35;1m     ^[0m
+ [2m1915[0m |     {/* 添加自定义动画样式 */}
+ [2m1916[0m |     <style dangerouslySetInnerHTML={{ __html: floatAnimation }} />
+ [2m1916[0m |     
+      `----
+  [31mx[0m Expected ',', got '< (jsx tag start)'
+      ,-[[36;1;4mF:\MarvisProjects\perler-beads-ai\src\app\page.tsx[0m:1916:1]
+ [2m1913[0m |   return (
+ [2m1914[0m |     <>
+ [2m1915[0m |     {/* 添加自定义动画样式 */}
+ [2m1916[0m |     <style dangerouslySetInnerHTML={{ __html: floatAnimation }} />
+      : [35;1m    ^[0m
+ [2m1917[0m |     
+ [2m1918[0m |     {/* PWA 安装按钮 */}
+ [2m1918[0m |     <InstallPWA />
+      `----
+
+Caused by:
+    Syntax Error
+
+Import trace for requested module:
+./src/app/page.tsx
+ ⨯ ./src/app/page.tsx
+Error:   [31mx[0m Expression expected
+      ,-[[36;1;4mF:\MarvisProjects\perler-beads-ai\src\app\page.tsx[0m:1914:1]
+ [2m1911[0m |   }, [customPaletteSelections, selectedColorSystem]);
+ [2m1912[0m | 
+ [2m1913[0m |   return (
+ [2m1914[0m |     <>
+      : [35;1m     ^[0m
+ [2m1915[0m |     {/* 添加自定义动画样式 */}
+ [2m1916[0m |     <style dangerouslySetInnerHTML={{ __html: floatAnimation }} />
+ [2m1916[0m |     
+      `----
+  [31mx[0m Expected ',', got '< (jsx tag start)'
+      ,-[[36;1;4mF:\MarvisProjects\perler-beads-ai\src\app\page.tsx[0m:1916:1]
+ [2m1913[0m |   return (
+ [2m1914[0m |     <>
+ [2m1915[0m |     {/* 添加自定义动画样式 */}
+ [2m1916[0m |     <style dangerouslySetInnerHTML={{ __html: floatAnimation }} />
+      : [35;1m    ^[0m
+ [2m1917[0m |     
+ [2m1918[0m |     {/* PWA 安装按钮 */}
+ [2m1918[0m |     <InstallPWA />
+      `----
+
+Caused by:
+    Syntax Error
+
+Import trace for requested module:
+./src/app/page.tsx
+ ⨯ ./src/app/page.tsx
+Error:   [31mx[0m Expression expected
+      ,-[[36;1;4mF:\MarvisProjects\perler-beads-ai\src\app\page.tsx[0m:1914:1]
+ [2m1911[0m |   }, [customPaletteSelections, selectedColorSystem]);
+ [2m1912[0m | 
+ [2m1913[0m |   return (
+ [2m1914[0m |     <>
+      : [35;1m     ^[0m
+ [2m1915[0m |     {/* 添加自定义动画样式 */}
+ [2m1916[0m |     <style dangerouslySetInnerHTML={{ __html: floatAnimation }} />
+ [2m1916[0m |     
+      `----
+  [31mx[0m Expected ',', got '< (jsx tag start)'
+      ,-[[36;1;4mF:\MarvisProjects\perler-beads-ai\src\app\page.tsx[0m:1916:1]
+ [2m1913[0m |   return (
+ [2m1914[0m |     <>
+ [2m1915[0m |     {/* 添加自定义动画样式 */}
+ [2m1916[0m |     <style dangerouslySetInnerHTML={{ __html: floatAnimation }} />
+      : [35;1m    ^[0m
+ [2m1917[0m |     
+ [2m1918[0m |     {/* PWA 安装按钮 */}
+ [2m1918[0m |     <InstallPWA />
+      `----
+
+Caused by:
+    Syntax Error
+
+Import trace for requested module:
+./src/app/page.tsx

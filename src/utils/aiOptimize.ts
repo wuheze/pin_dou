@@ -125,8 +125,64 @@ export function imageToBase64(imageSrc: string): Promise<string> {
   });
 }
 
+const MAX_POLLS = 400; // 20 分钟（400 × 3s）
+
 /**
- * 调用AI优化API
+ * 提交任务到 AI API，返回 taskId
+ */
+async function submitTask(imageSrc: string, prompt: string): Promise<string> {
+  const base64Image = await imageToBase64(imageSrc);
+
+  const response = await fetch('/api/ai-optimize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64: base64Image, prompt }),
+  });
+
+  if (!response.ok) {
+    let errorMessage: string;
+    try {
+      const errorData = await response.json();
+      errorMessage = errorData.message || `Submit failed: ${response.status}`;
+    } catch {
+      errorMessage = `Submit failed: ${response.status}`;
+    }
+    throw new Error(errorMessage);
+  }
+
+  const data = await response.json();
+  if (!data.taskId) {
+    throw new Error('No taskId in response');
+  }
+  return data.taskId;
+}
+
+/**
+ * 轮询任务状态
+ */
+async function pollTask(taskId: string): Promise<{ status: string; progress: number; imageUrl?: string; error?: string }> {
+  const response = await fetch('/api/ai-optimize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ taskId }),
+  });
+
+  if (!response.ok) {
+    let errorMessage: string;
+    try {
+      const err = await response.json();
+      errorMessage = err.message || `Poll failed: ${response.status}`;
+    } catch {
+      errorMessage = `Poll failed: ${response.status}`;
+    }
+    throw new Error(errorMessage);
+  }
+
+  return response.json();
+}
+
+/**
+ * 调用AI优化API（两阶段：提交 → 轮询）
  */
 export async function optimizeImageWithAI(
   imageSrc: string,
@@ -134,61 +190,43 @@ export async function optimizeImageWithAI(
 ): Promise<AIOptimizeResult> {
   try {
     const { customPrompt, onProgress } = options;
+    const prompt = customPrompt || DEFAULT_PROMPT;
 
-    // 更新进度
-    onProgress?.(10);
+    // ===== 阶段 1：上传提交 =====
+    onProgress?.(5);
 
-    // 将图片转换为base64
-    const base64Image = await imageToBase64(imageSrc);
+    const taskId = await submitTask(imageSrc, prompt);
 
-    onProgress?.(30);
+    onProgress?.(15);
 
-    // 调用API
-    const response = await fetch('/api/ai-optimize', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        imageBase64: base64Image,
-        prompt: customPrompt || DEFAULT_PROMPT
-      })
-    });
+    // ===== 阶段 2：轮询处理 =====
+    for (let i = 0; i < MAX_POLLS; i++) {
+      await new Promise(r => setTimeout(r, 3000));
 
-    onProgress?.(80);
+      const result = await pollTask(taskId);
 
-    if (!response.ok) {
-      // 尝试解析JSON错误，如果失败则使用文本
-      let errorMessage: string;
-      try {
-        const errorData = await response.json();
-        errorMessage = errorData.message || `API request failed: ${response.status}`;
-      } catch {
-        // 如果不是JSON，尝试获取文本
-        const errorText = await response.text();
-        errorMessage = errorText || `API request failed: ${response.status}`;
+      if (result.status === 'completed' && result.imageUrl) {
+        onProgress?.(100);
+        return { success: true, imageUrl: result.imageUrl };
       }
-      throw new Error(errorMessage);
+
+      if (result.status === 'failed') {
+        throw new Error(result.error || 'Task failed');
+      }
+
+      // 进度：API 返回的 progress + 时间兜底
+      const apiProgress = result.progress || 0;
+      const timeProgress = Math.round(((i + 1) / MAX_POLLS) * 85);
+      const displayProgress = Math.min(15 + Math.max(apiProgress, timeProgress), 99);
+      onProgress?.(displayProgress);
     }
 
-    const result = await response.json();
-
-    onProgress?.(100);
-
-    if (result.success && result.imageUrl) {
-      return {
-        success: true,
-        imageUrl: result.imageUrl
-      };
-    } else {
-      throw new Error(result.error || 'Unknown error');
-    }
-
+    throw new Error('任务超时（20 分钟）');
   } catch (error) {
     console.error('AI optimization error:', error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'AI optimization failed'
+      error: error instanceof Error ? error.message : 'AI optimization failed',
     };
   }
 }

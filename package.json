@@ -13,9 +13,11 @@
   "dependencies": {
     "cropperjs": "^2.1.0",
     "next": "15.3.6",
+    "node-forge": "^1.4.0",
     "react": "^19.0.0",
     "react-cropper": "^2.3.3",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "selfsigned": "^5.5.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",

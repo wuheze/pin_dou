@@ -18,6 +18,7 @@ export default function AIOptimizeModal({
 }: AIOptimizeModalProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [phaseLabel, setPhaseLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [customPrompt, setCustomPrompt] = useState('');
@@ -37,7 +38,12 @@ export default function AIOptimizeModal({
 
       const result = await optimizeImageWithAI(imageSrc, {
         customPrompt: prompt,
-        onProgress: (p) => setProgress(p)
+        onProgress: (p) => {
+          setProgress(p);
+          if (p < 15) setPhaseLabel('正在上传图片...');
+          else if (p < 100) setPhaseLabel('AI 处理中...');
+          else setPhaseLabel('');
+        }
       });
 
       if (result.success && result.imageUrl) {
@@ -149,7 +155,7 @@ export default function AIOptimizeModal({
                 ) : isProcessing ? (
                   <div className="text-center p-4">
                     <div className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">AI处理中...</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">{phaseLabel || '处理中...'}</p>
                     <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">{progress}%</p>
                     {/* 进度条 */}
                     <div className="w-32 h-2 bg-gray-200 dark:bg-gray-700 rounded-full mt-2 mx-auto overflow-hidden">
