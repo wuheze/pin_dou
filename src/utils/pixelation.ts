@@ -40,12 +40,61 @@ export function hexToRgb(hex: string): RgbColor | null {
   } : null;
 }
 
-// 计算颜色距离
+// CIEDE2000 色差计算（感知均匀，远优于简单 RGB 欧氏距离）
+function rgbToLab(rgb: RgbColor): [number, number, number] {
+  let r = rgb.r / 255, g = rgb.g / 255, b = rgb.b / 255;
+  r = r > 0.04045 ? Math.pow((r + 0.055) / 1.055, 2.4) : r / 12.92;
+  g = g > 0.04045 ? Math.pow((g + 0.055) / 1.055, 2.4) : g / 12.92;
+  b = b > 0.04045 ? Math.pow((b + 0.055) / 1.055, 2.4) : b / 12.92;
+  const x = (r * 0.4124564 + g * 0.3575761 + b * 0.1804375) / 0.95047;
+  const y = (r * 0.2126729 + g * 0.7151522 + b * 0.0721750);
+  const z = (r * 0.0193339 + g * 0.1191920 + b * 0.9503041) / 1.08883;
+  const fx = x > 0.008856 ? Math.cbrt(x) : 7.787 * x + 16 / 116;
+  const fy = y > 0.008856 ? Math.cbrt(y) : 7.787 * y + 16 / 116;
+  const fz = z > 0.008856 ? Math.cbrt(z) : 7.787 * z + 16 / 116;
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+function ciede2000(lab1: [number, number, number], lab2: [number, number, number]): number {
+  const [L1, a1, b1] = lab1, [L2, a2, b2] = lab2;
+  const C1 = Math.sqrt(a1 * a1 + b1 * b1), C2 = Math.sqrt(a2 * a2 + b2 * b2);
+  const Cbar = (C1 + C2) / 2;
+  const G = 0.5 * (1 - Math.sqrt(Math.pow(Cbar, 7) / (Math.pow(Cbar, 7) + Math.pow(25, 7))));
+  const a1p = a1 * (1 + G), a2p = a2 * (1 + G);
+  const C1p = Math.sqrt(a1p * a1p + b1 * b1), C2p = Math.sqrt(a2p * a2p + b2 * b2);
+  const h1p = (Math.atan2(b1, a1p) * 180 / Math.PI + 360) % 360;
+  const h2p = (Math.atan2(b2, a2p) * 180 / Math.PI + 360) % 360;
+  const dLp = L2 - L1, dCp = C2p - C1p;
+  let dhp = h2p - h1p;
+  if (C1p * C2p === 0) dhp = 0;
+  else if (Math.abs(dhp) > 180) dhp = dhp > 0 ? dhp - 360 : dhp + 360;
+  const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin((dhp * Math.PI / 180) / 2);
+  const Lpbar = (L1 + L2) / 2, Cpbar = (C1p + C2p) / 2;
+  let hpbar = (h1p + h2p) / 2;
+  if (C1p * C2p === 0) hpbar = h1p + h2p;
+  else if (Math.abs(h1p - h2p) > 180) hpbar = hpbar < 180 ? hpbar + 180 : hpbar - 180;
+  const T = 1 - 0.17 * Math.cos((hpbar - 30) * Math.PI / 180)
+    + 0.24 * Math.cos((2 * hpbar) * Math.PI / 180)
+    + 0.32 * Math.cos((3 * hpbar + 6) * Math.PI / 180)
+    - 0.20 * Math.cos((4 * hpbar - 63) * Math.PI / 180);
+  const dTheta = 30 * Math.exp(-Math.pow((hpbar - 275) / 25, 2));
+  const RC = 2 * Math.sqrt(Math.pow(Cpbar, 7) / (Math.pow(Cpbar, 7) + Math.pow(25, 7)));
+  const SL = 1 + (0.015 * Math.pow(Lpbar - 50, 2)) / Math.sqrt(20 + Math.pow(Lpbar - 50, 2));
+  const SC = 1 + 0.045 * Cpbar;
+  const SH = 1 + 0.015 * Cpbar * T;
+  const RT = -Math.sin(2 * dTheta * Math.PI / 180) * RC;
+  const dE = Math.sqrt(
+    Math.pow(dLp / SL, 2) +
+    Math.pow(dCp / SC, 2) +
+    Math.pow(dHp / SH, 2) +
+    RT * (dCp / SC) * (dHp / SH)
+  );
+  return dE;
+}
+
+// 计算颜色距离（CIEDE2000）
 export function colorDistance(rgb1: RgbColor, rgb2: RgbColor): number {
-  const dr = rgb1.r - rgb2.r;
-  const dg = rgb1.g - rgb2.g;
-  const db = rgb1.b - rgb2.b;
-  return Math.sqrt(dr * dr + dg * dg + db * db);
+  return ciede2000(rgbToLab(rgb1), rgbToLab(rgb2));
 }
 
 // 查找最接近的颜色
@@ -171,16 +220,48 @@ export function calculatePixelGrid(
 ): MappedPixel[][] {
     console.log(`Calculating pixel grid with mode: ${mode}`);
     const mappedData: MappedPixel[][] = Array(M).fill(null).map(() => Array(N).fill({ key: t1FallbackColor.key, color: t1FallbackColor.hex }));
-    const cellWidthOriginal = imgWidth / N;
-    const cellHeightOriginal = imgHeight / M;
+    let cellWidthOriginal = imgWidth / N;
+    let cellHeightOriginal = imgHeight / M;
 
+    let sampleImgWidth = imgWidth;
+    let sampleImgHeight = imgHeight;
+
+    // 区域超采样：当每个 bead 格覆盖的原始像素太少时，先放大原图再采样
+    // 避免小尺寸图片出现"一个像素决定一格颜色"导致颜色杂乱
+    const MIN_CELL_PIXELS = 4;
     let fullImageData: ImageData | null = null;
-    try {
-        fullImageData = originalCtx.getImageData(0, 0, imgWidth, imgHeight);
-    } catch (e) {
-        console.error("Failed to get full image data:", e);
-        // 如果无法获取图像数据，返回一个空的或默认的网格
-        return mappedData;
+
+    if (cellWidthOriginal < MIN_CELL_PIXELS || cellHeightOriginal < MIN_CELL_PIXELS) {
+        const scale = Math.max(MIN_CELL_PIXELS / cellWidthOriginal, MIN_CELL_PIXELS / cellHeightOriginal);
+        sampleImgWidth = Math.ceil(imgWidth * scale);
+        sampleImgHeight = Math.ceil(imgHeight * scale);
+        console.log(`Area supersampling: upscaling ${imgWidth}x${imgHeight} to ${sampleImgWidth}x${sampleImgHeight} (cell ${cellWidthOriginal.toFixed(1)}x${cellHeightOriginal.toFixed(1)} -> >= ${MIN_CELL_PIXELS}x${MIN_CELL_PIXELS})`);
+
+        const offscreen = document.createElement('canvas');
+        offscreen.width = sampleImgWidth;
+        offscreen.height = sampleImgHeight;
+        const offCtx = offscreen.getContext('2d')!;
+        offCtx.imageSmoothingEnabled = true;
+        offCtx.imageSmoothingQuality = 'high';
+        offCtx.drawImage(originalCtx.canvas, 0, 0, sampleImgWidth, sampleImgHeight);
+
+        try {
+            fullImageData = offCtx.getImageData(0, 0, sampleImgWidth, sampleImgHeight);
+        } catch (e) {
+            console.error("Failed to get upscaled image data:", e);
+            return mappedData;
+        }
+
+        // 重新计算放大后的单元格尺寸
+        cellWidthOriginal = sampleImgWidth / N;
+        cellHeightOriginal = sampleImgHeight / M;
+    } else {
+        try {
+            fullImageData = originalCtx.getImageData(0, 0, imgWidth, imgHeight);
+        } catch (e) {
+            console.error("Failed to get full image data:", e);
+            return mappedData;
+        }
     }
 
     for (let j = 0; j < M; j++) {
@@ -188,8 +269,8 @@ export function calculatePixelGrid(
             const startXOriginal = Math.floor(i * cellWidthOriginal);
             const startYOriginal = Math.floor(j * cellHeightOriginal);
             // 计算精确的单元格结束位置，避免超出图像边界
-            const endXOriginal = Math.min(imgWidth, Math.ceil((i + 1) * cellWidthOriginal));
-            const endYOriginal = Math.min(imgHeight, Math.ceil((j + 1) * cellHeightOriginal));
+            const endXOriginal = Math.min(sampleImgWidth, Math.ceil((i + 1) * cellWidthOriginal));
+            const endYOriginal = Math.min(sampleImgHeight, Math.ceil((j + 1) * cellHeightOriginal));
             // 计算实际的单元格宽高
             const currentCellWidth = Math.max(1, endXOriginal - startXOriginal);
             const currentCellHeight = Math.max(1, endYOriginal - startYOriginal);
